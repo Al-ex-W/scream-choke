@@ -33,9 +33,9 @@ Brian Wilson had perfect pitch, one working ear, and full arrangements playing i
 | **Pitch** | Not checked. You can dictate flat | Perfect |
 | **Hears in its head** | Nothing. There's a silence filter for that | The whole arrangement |
 | **Backing band** | T3 Code | The Wrecking Crew |
-| **Effect on Paul McCartney** | None reported | See below |
+| **Effect on Paul McCartney** | None reported | Manic episode |
 
-When *Pet Sounds* came out, Paul McCartney played it until he cried, more than once. He gave each of his children a copy, said nobody was musically educated until they'd heard it, and then made an album where the Beatles are a different band with matching satin uniforms. If scream-choke does this to you, press Esc.
+When *Pet Sounds* came out, Paul McCartney had what I can only describe as a manic episode. He played it until he cried, more than once. He gave each of his children a copy, said nobody was musically educated until they'd heard it, and then made an album where the Beatles are a different band with matching satin uniforms. If scream-choke does this to you, press Esc.
 
 ## Install
 
