@@ -23,6 +23,20 @@ Most of the code is vibecoded. Karpathy's original post allowed that for throwaw
 | **After release** | A T3 Code update can break it | Patched by radio from over 20 light-hours away | The cartridge is ROM, so ship it right | Unicomp still makes them | Open sourced, then put on everything |
 | **Vibecoded** | Heavily | No | No | No | No |
 
+## Compared with Brian Wilson
+
+Brian Wilson had perfect pitch, one working ear, and full arrangements playing in his head before anyone in the studio had touched an instrument. *Pet Sounds* came out in mono. scream-choke also records in mono, and that is where the similarities end.
+
+| | scream-choke | Brian Wilson |
+| --- | --- | --- |
+| **Input** | One channel | One ear |
+| **Pitch** | Not checked. You can dictate flat | Perfect |
+| **Hears in its head** | Nothing. There's a silence filter for that | The whole arrangement |
+| **Backing band** | T3 Code | The Wrecking Crew |
+| **Effect on Paul McCartney** | None reported | See below |
+
+When *Pet Sounds* came out, Paul McCartney played it until he cried, more than once. He gave each of his children a copy, said nobody was musically educated until they'd heard it, and then made an album where the Beatles are a different band with matching satin uniforms. If scream-choke does this to you, press Esc.
+
 ## Install
 
 You need:
