@@ -12,16 +12,16 @@ Release to paste is 55–145 ms on my Mac, which I'd brag about if Dan Luu hadn'
 
 Most of the code is vibecoded. Karpathy's original post allowed that for throwaway weekend projects, and this one wants Accessibility permission, so read it first.
 
-| | scream-choke | Furby | Juicero | The monolith from *2001* | *SMiLE* |
+| | scream-choke | Large Hadron Collider | U 137 | The monolith from *2001* | *SMiLE* |
 | --- | --- | --- | --- | --- | --- |
-| **First out** | 2026 | 1998 | 2016 | 4 million years ago | Due in 1967, out in 2004 |
-| **Black slab** | The icon and the panel | No | White | Yes | No |
-| **Is it listening** | While you hold the key | The NSA thought so and banned it | Only to the Wi-Fi | Hard to say | In one ear |
-| **Useless without** | T3 Code | Batteries | Juice packs, which you could squeeze by hand | Apes | An ending |
-| **Phones home** | No networking code | No, and the NSA still banned it | It was a juicer with Wi-Fi | Once, to Jupiter, very loudly | No |
-| **What it cost** | Free | About $35 | $699, then $399, then investors about $120 million | Nothing up front | One sandbox, installed under a piano |
-| **After release** | A T3 Code update can break it | Claimed to be learning English | Shut down the next year | Everyone had to go to Jupiter | Finished 37 years late, and it was good |
-| **Vibecoded** | Heavily | No | No | Can't rule it out | In the "Good Vibrations" sense |
+| **First out** | 2026 | 2008 | Ran aground in Sweden in 1981 | 4 million years ago | Due in 1967, out in 2004 |
+| **Black slab** | The icon and the panel | A 27 km ring | Black, not a slab | Yes | No |
+| **Is it listening** | While you hold the key | To about a billion collisions a second, and it bins nearly all of them | It said it was lost | Hard to say | In one ear |
+| **Useless without** | T3 Code | Electricity, which a weasel got into in 2016 | Knowing where Sweden is | Apes | An ending |
+| **Phones home** | No networking code | The web was invented there | Yes, and Moscow was not pleased | Once, to Jupiter, very loudly | No |
+| **What it cost** | Free | Billions of Swiss francs | Ten days on a rock | Nothing up front | One sandbox, installed under a piano |
+| **After release** | A T3 Code update can break it | The world didn't end, which people had sued about | Towed back out to sea. It was a Whiskey-class, on the rocks | Everyone had to go to Jupiter | Finished 37 years late, and it was good |
+| **Vibecoded** | Heavily | No, but the Higgs was announced in Comic Sans | The navigation, allegedly | Can't rule it out | In the "Good Vibrations" sense |
 
 ## Compared with Brian Wilson
 
