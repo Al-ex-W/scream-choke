@@ -29,6 +29,7 @@ public final class SpeechPipeline: @unchecked Sendable {
     // Live T3 Code config directory watcher (protected by `lock`)
     private let watcherQueue = DispatchQueue(label: "dev.scream-choke.config.watcher", qos: .utility)
     private var watcherSources: [DispatchSourceFileSystemObject] = []
+    private var watchedFolders: [String] = []
     private var watcherDebounceWork: DispatchWorkItem?
     private var watcherCallback: (@Sendable (T3Installation) -> Void)?
 
@@ -95,17 +96,33 @@ public final class SpeechPipeline: @unchecked Sendable {
 
     // MARK: - Live Config Watching
 
-    /// Watches `~/.t3/userdata/` (and `speech/models/`) via `DispatchSource` so changing models,
+    /// Watches T3 Code's userdata and speech folders via `DispatchSource` so changing models,
     /// custom words, or filler removal in T3 Code updates scream-choke automatically.
     public func startWatchingT3Config(onChange: @escaping @Sendable (T3Installation) -> Void) {
         stopWatchingT3Config()
+        lock.withLock { self.watcherCallback = onChange }
+        armWatchers()
+    }
 
+    /// Points the watchers at whichever folders exist now. T3 Code creates `speech/models` with the first
+    /// download, so this runs again after every change.
+    private func armWatchers() {
         let userDataDir = installation?.userDataDir ?? T3CodeLocator.defaultUserDataDir()
-        let modelsDir = userDataDir.appendingPathComponent("speech/models", isDirectory: true)
-        let dirsToWatch = [userDataDir, modelsDir]
+        let speechDir = userDataDir.appendingPathComponent("speech", isDirectory: true)
+        let dirs = [
+            userDataDir.deletingLastPathComponent(), userDataDir,
+            speechDir, speechDir.appendingPathComponent("models", isDirectory: true)
+        ]
+        // The inode notices a folder that was deleted and made again.
+        let folders = dirs.compactMap { dir -> String? in
+            var info = stat()
+            guard stat(dir.path, &info) == 0 else { return nil }
+            return "\(info.st_ino) \(dir.path)"
+        }
+        guard lock.withLock({ watcherCallback != nil && watchedFolders != folders }) else { return }
 
         var sources: [DispatchSourceFileSystemObject] = []
-        for dir in dirsToWatch {
+        for dir in dirs {
             let fd = open(dir.path, O_EVTONLY)
             guard fd >= 0 else { continue }
             let source = DispatchSource.makeFileSystemObjectSource(
@@ -119,15 +136,20 @@ public final class SpeechPipeline: @unchecked Sendable {
             source.setCancelHandler {
                 close(fd)
             }
+            source.resume()
             sources.append(source)
         }
 
-        lock.withLock {
-            self.watcherCallback = onChange
-            self.watcherSources = sources
+        // Swap in the new set, unless watching stopped in the meantime.
+        let unused: [DispatchSourceFileSystemObject] = lock.withLock {
+            guard watcherCallback != nil else { return sources }
+            let old = watcherSources
+            watcherSources = sources
+            watchedFolders = folders
+            return old
         }
-        for source in sources {
-            source.resume()
+        for source in unused {
+            source.cancel()
         }
     }
 
@@ -137,6 +159,7 @@ public final class SpeechPipeline: @unchecked Sendable {
             let s = self.watcherSources
             let w = self.watcherDebounceWork
             self.watcherSources = []
+            self.watchedFolders = []
             self.watcherDebounceWork = nil
             self.watcherCallback = nil
             return (s, w)
@@ -150,6 +173,7 @@ public final class SpeechPipeline: @unchecked Sendable {
     private func scheduleConfigRefreshDebounced() {
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
+            self.armWatchers()
             let previous = self.lock.withLock { self._installation }
             guard let updated = try? self.refreshFromT3Code() else { return }
             guard updated != previous else { return }
@@ -219,7 +243,7 @@ public final class SpeechPipeline: @unchecked Sendable {
         }
         let inst = (try? refreshFromT3Code()) ?? snapshot ?? installation
         guard let inst else {
-            throw T3DiscoveryError.t3CodeAppNotFound(["/Applications/T3 Code.app", "/Applications/T3 Code (Beta).app"])
+            throw T3DiscoveryError.t3CodeAppNotFound
         }
         guard let model = inst.activeModel else {
             throw TranscribeError.modelNotLoaded
@@ -271,7 +295,7 @@ public final class SpeechPipeline: @unchecked Sendable {
         // Always refresh lightweight JSON config so changes made in T3 Code apply immediately!
         let inst = (try? refreshFromT3Code()) ?? installation
         guard let inst else {
-            throw T3DiscoveryError.t3CodeAppNotFound(["/Applications/T3 Code.app", "/Applications/T3 Code (Beta).app"])
+            throw T3DiscoveryError.t3CodeAppNotFound
         }
         guard let model = inst.activeModel else {
             throw TranscribeError.modelNotLoaded

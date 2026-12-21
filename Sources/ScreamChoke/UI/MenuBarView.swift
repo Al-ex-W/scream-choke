@@ -34,8 +34,10 @@ struct MenuBarView: View {
                 recentList
             } else if controller.status == .ready && !needsPermissions {
                 separator
-                Text("Your dictations will appear here.")
+                Text("Nothing here yet. “Mr. Watson, come here” has been done.")
                     .foregroundStyle(Brand.subdued)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, Metrics.margin)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 28)
             }
@@ -106,8 +108,8 @@ struct MenuBarView: View {
                 recordButton
             }
 
-        case .needsT3Code(let detail):
-            HeaderMessage(title: "T3 Code not found", detail: detail) {
+        case .needsT3Code(let title, let detail):
+            HeaderMessage(title: title, detail: detail) {
                 Button("Try Again") { controller.syncFromT3Code() }
                 Button("Open Applications") { controller.openApplicationsFolder() }
             }
@@ -115,7 +117,7 @@ struct MenuBarView: View {
         case .needsModel:
             HeaderMessage(
                 title: "No speech model yet",
-                detail: "Download one in T3 Code under Settings → Speech. scream-choke will pick it up automatically."
+                detail: "Download one in T3 Code under Settings → Speech. It’s picked up automatically. Right now this is an emulator with no BIOS."
             ) {
                 Button("Open T3 Code") { controller.openT3Code() }
                 Button("Check Again") { controller.syncFromT3Code() }
@@ -123,7 +125,7 @@ struct MenuBarView: View {
 
         case .error(let message):
             HeaderMessage(title: "Something went wrong", detail: message) {
-                Button("Dismiss") { controller.dismissError() }
+                Button(controller.installation == nil ? "Try Again" : "Dismiss") { controller.dismissError() }
             }
         }
     }
@@ -217,7 +219,7 @@ struct MenuBarView: View {
         let silence = installation.vadModelURL != nil && config.silenceFiltering
         let fillers = controller.isCleanupTaggerReady && config.removeFillerWords
         return [
-            "\(controller.isModelWarm ? "Loaded" : "Not loaded"), runs on \(controller.displayBackend)",
+            "\(controller.isModelWarm ? "Model loaded" : "Model not loaded"), runs on \(controller.displayBackend)",
             "Silence filtering: \(silence ? "on" : "off")",
             "Filler word removal: \(fillers ? "on" : "off")",
             "Custom words: \(config.customWords.count)",
@@ -408,6 +410,7 @@ private struct RecentRow: View {
             copy()
             copyCount += 1
             showsCopied = true
+            AccessibilityNotification.Announcement("Copied").post()
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: Metrics.rowSpacing) {
                 Text(model.displayText)
@@ -425,7 +428,7 @@ private struct RecentRow: View {
         }
         .buttonStyle(RecentRowButtonStyle(isHovered: isHovered))
         .onHover { isHovered = $0 }
-        .help("\(model.item.timestamp.formatted(date: .abbreviated, time: .shortened))\nTranscribed in \(max(1, Int(model.item.latencyMs.rounded()))) ms")
+        .help("\(model.item.text)\n\n\(model.item.timestamp.formatted(date: .abbreviated, time: .shortened))\nTranscribed in \(max(1, Int(model.item.latencyMs.rounded()))) ms")
         .accessibilityLabel(model.displayText)
         .accessibilityHint("Copies this dictation")
         .task(id: copyCount) {

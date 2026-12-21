@@ -342,7 +342,7 @@ struct FloatingHUDView: View {
             }
 
         case .done(_, _, _, _, let copiedOnly):
-            message(copiedOnly ? "Copied. Press ⌘V to paste." : "Pasted", symbol: "checkmark")
+            message(copiedOnly ? "Copied. Press ⌘V. Allow Accessibility to auto-paste." : "Pasted", symbol: "checkmark")
 
         case .error(let text):
             message(text, symbol: "exclamationmark.triangle.fill", tint: .yellow)

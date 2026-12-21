@@ -37,7 +37,7 @@ swift build "${BUILD_ARGS[@]}"
 BIN_DIR="$(swift build "${BUILD_ARGS[@]}" --show-bin-path 2>/dev/null | tail -n 1)"
 BIN_PATH="$BIN_DIR/$APP_NAME"
 if [[ ! -x "$BIN_PATH" ]]; then
-    echo "error: expected release binary at $BIN_PATH" >&2
+    echo "error: build produced no binary at $BIN_PATH. Check the errors above and re-run." >&2
     exit 1
 fi
 
@@ -84,9 +84,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>NSSupportsAutomaticGraphicsSwitching</key>
     <true/>
     <key>NSMicrophoneUsageDescription</key>
-    <string>scream-choke uses your microphone for local speech-to-text dictation powered by T3 Code's on-device models.</string>
-    <key>NSAppleEventsUsageDescription</key>
-    <string>scream-choke sends Cmd+V to paste dictated text into your active application.</string>
+    <string>scream-choke records while you dictate and transcribes it on this Mac, using the speech model downloaded in T3 Code.</string>
 </dict>
 </plist>
 EOF
@@ -98,7 +96,11 @@ cp "$ROOT_DIR/LICENSE" "$ROOT_DIR/THIRD_PARTY_NOTICES.md" "$APP_BUNDLE/Contents/
 echo "==> Generating $APP_NAME.icns..."
 swift "$ICON_GENERATOR" "$APP_BUNDLE/Contents/Resources/$APP_NAME.icns"
 
-echo "==> Signing $APP_BUNDLE (identity: $SIGN_IDENTITY)..."
+SIGN_LABEL="$SIGN_IDENTITY"
+if [[ "$SIGN_IDENTITY" == "-" ]]; then
+    SIGN_LABEL="ad-hoc (permissions reset on rebuild)"
+fi
+echo "==> Signing $APP_BUNDLE ($SIGN_LABEL)..."
 codesign \
     --force \
     --options runtime \
@@ -106,10 +108,9 @@ codesign \
     --entitlements "$ENTITLEMENTS" \
     "$APP_BUNDLE"
 
-echo "==> Verifying code signature & entitlements..."
-codesign --verify --deep --strict --verbose=2 "$APP_BUNDLE"
-codesign -dv --entitlements - "$APP_BUNDLE" 2>&1
+echo "==> Verifying the signature..."
+codesign --verify --deep --strict "$APP_BUNDLE"
 
 SIZE_HUMAN="$(du -sh "$APP_BUNDLE" | awk '{print $1}')"
 echo ""
-echo "Built $APP_BUNDLE ($SIZE_HUMAN) successfully."
+echo "Built $APP_BUNDLE ($SIZE_HUMAN). Two floppies, please insert disk 2."

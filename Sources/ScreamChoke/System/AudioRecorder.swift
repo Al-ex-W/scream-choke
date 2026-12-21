@@ -8,6 +8,7 @@ final class AudioRecorder {
     /// ~160 ms of 16 kHz mono audio per streaming chunk.
     private static let streamingChunkSamples: Int = 2_560
     /// Hard cap (5 minutes @ 16 kHz ≈ 19.2 MB) so a forgotten locked recording cannot exhaust RAM.
+    /// `onLimitReached` fires when it's hit.
     private static let maxRecordingSamples: Int = 16_000 * 60 * 5
 
     private let engine = AVAudioEngine()
@@ -27,6 +28,7 @@ final class AudioRecorder {
 
     private var _onAudioLevel: ((Float) -> Void)?
     private var _onAudioChunk: (([Float]) -> Void)?
+    private var _onLimitReached: (() -> Void)?
 
     /// Called on the main queue with normalized RMS microphone level in `[0, 1]`.
     var onAudioLevel: ((Float) -> Void)? {
@@ -39,6 +41,12 @@ final class AudioRecorder {
     var onAudioChunk: (([Float]) -> Void)? {
         get { bufferLock.withLock { _onAudioChunk } }
         set { bufferLock.withLock { _onAudioChunk = newValue } }
+    }
+
+    /// Called once on the main queue when a recording reaches the 5 minute cap.
+    var onLimitReached: (() -> Void)? {
+        get { bufferLock.withLock { _onLimitReached } }
+        set { bufferLock.withLock { _onLimitReached = newValue } }
     }
 
     deinit {
@@ -134,7 +142,7 @@ final class AudioRecorder {
         let inputFormat = inputNode.outputFormat(forBus: 0)
         guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
             throw NSError(domain: "scream-choke.AudioRecorder", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "No active microphone input format available."
+                NSLocalizedDescriptionKey: "No microphone input. Pick one in System Settings → Sound → Input. The headphone jack never made you do this."
             ])
         }
 
@@ -145,13 +153,13 @@ final class AudioRecorder {
             interleaved: false
         ) else {
             throw NSError(domain: "scream-choke.AudioRecorder", code: 2, userInfo: [
-                NSLocalizedDescriptionKey: "Could not initialize 16 kHz mono audio format."
+                NSLocalizedDescriptionKey: "Couldn’t set up audio. Quit and reopen scream-choke."
             ])
         }
 
         guard let converter = AVAudioConverter(from: inputFormat, to: targetFormat) else {
             throw NSError(domain: "scream-choke.AudioRecorder", code: 3, userInfo: [
-                NSLocalizedDescriptionKey: "Could not initialize audio resampler."
+                NSLocalizedDescriptionKey: "Couldn’t convert this mic’s audio. Try another input in Sound settings."
             ])
         }
 
@@ -196,6 +204,7 @@ final class AudioRecorder {
             var chunksToEmit: [[Float]] = []
             var levelCallback: ((Float) -> Void)?
             var chunkCallback: (([Float]) -> Void)?
+            var limitCallback: (() -> Void)?
 
             let accepted: Bool = self.bufferLock.withLock {
                 guard self.isAcceptingAudio, self.activeGeneration == generation else {
@@ -205,6 +214,7 @@ final class AudioRecorder {
                 if remaining > 0 {
                     let take = min(remaining, slice.count)
                     self.samples.append(contentsOf: slice.prefix(take))
+                    if take == remaining { limitCallback = self._onLimitReached }
                 }
                 levelCallback = self._onAudioLevel
                 chunkCallback = self._onAudioChunk
@@ -229,6 +239,13 @@ final class AudioRecorder {
                         guard let self, self.isGenerationActive(generation) else { return }
                         chunkCallback(chunk)
                     }
+                }
+            }
+
+            if let limitCallback {
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.isGenerationActive(generation) else { return }
+                    limitCallback()
                 }
             }
 

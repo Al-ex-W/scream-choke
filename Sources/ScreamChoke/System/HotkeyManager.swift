@@ -11,26 +11,6 @@ enum HotkeyPreset: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var label: String {
-        switch self {
-        case .rightOption: return "Right Option (⌥)"
-        case .fnKey: return "Fn / Globe (🌐)"
-        case .rightCommand: return "Right Command (⌘)"
-        case .rightControl: return "Right Control (⌃)"
-        case .optionSpace: return "Option + Space (⌥␣)"
-        }
-    }
-
-    var shortBadge: String {
-        switch self {
-        case .rightOption: return "Right ⌥"
-        case .fnKey: return "Fn 🌐"
-        case .rightCommand: return "Right ⌘"
-        case .rightControl: return "Right ⌃"
-        case .optionSpace: return "⌥ Space"
-        }
-    }
-
     var isModifierOnly: Bool {
         self != .optionSpace
     }

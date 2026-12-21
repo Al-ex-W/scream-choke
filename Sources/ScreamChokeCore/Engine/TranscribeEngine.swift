@@ -12,13 +12,13 @@ public enum TranscribeError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .libraryLoadFailed(let msg): return "Failed to load libtranscribe.dylib: \(msg)"
-        case .backendInitFailed(let code, let msg): return "transcribe.cpp backend init failed (\(code)): \(msg)"
-        case .modelLoadFailed(let code, let msg): return "Model load failed (\(code)): \(msg)"
-        case .sessionInitFailed(let code, let msg): return "Session init failed (\(code)): \(msg)"
-        case .inferenceFailed(let code, let msg): return "Transcription failed (\(code)): \(msg)"
-        case .vadFailed(let code, let msg): return "Silero VAD failed (\(code)): \(msg)"
-        case .modelNotLoaded: return "No speech model loaded."
+        case .libraryLoadFailed(let msg): return "Couldn’t load T3 Code’s speech library. Update T3 Code and reopen scream-choke. (\(msg))"
+        case .backendInitFailed(let code, let msg): return "Speech engine didn’t start. Quit and reopen scream-choke. (\(code): \(msg))"
+        case .modelLoadFailed(let code, let msg): return "Couldn’t load the model. Download it again in T3 Code. (\(code): \(msg))"
+        case .sessionInitFailed(let code, let msg): return "Couldn’t start transcribing. Quit and reopen scream-choke. (\(code): \(msg))"
+        case .inferenceFailed(let code, let msg): return "Transcription failed. Try again. (\(code): \(msg))"
+        case .vadFailed(let code, let msg): return "Silence filter failed. Turn it off in T3 Code’s speech settings. (\(code): \(msg))"
+        case .modelNotLoaded: return "No speech model. Download one in T3 Code → Settings → Speech."
         }
     }
 }

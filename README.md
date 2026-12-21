@@ -1,38 +1,47 @@
 # scream-choke
 
-A 2.6 MB slab of black marble for your Mac menu bar. It collects the word "um".
+Hold Right Option, talk, let go. What you said gets pasted into whatever app you're in.
 
-Hold Right Option and talk. The marble keeps the "um"s. The rest of the sentence is runoff, and it gets pasted into whatever app has focus.
+It's 2.6 MB of Swift in your menu bar with no speech engine of its own. It `dlopen`s the one inside T3 Code. If you don't have T3 Code, this is a Game Boy with no cartridge.
 
-![Animated demo: someone holds Right Option and dictates into X, Slack, a terminal, Reminders and Mail while windows pile up. The Slack message says: Stop opening the milk fridge, the sink is pitching our lead investor.](docs/demo.gif)
+![Demo of dictating into X, Slack, a terminal, Reminders and Mail. Someone on X asks if 100 milliseconds really matters, and the dictated reply is: The first marathon runner had a very serious latency problem.](docs/demo.gif)
 
 > **Unofficial.** Not affiliated with, endorsed by or maintained by T3 Tools, Inc. If something breaks here, please don't bother them about it.
 
-| | Standard dictation app | scream-choke |
-| --- | --- | --- |
-| Size | Bundled runtime | 2.6 MB, native Swift |
-| Speech model | Included | None. `dlopen`s the libraries in your copy of T3 Code |
-| Entitlements | Normal | `disable-library-validation` |
-| Release to paste | Under a second | 55–145 ms on my Mac |
-| Filler words | Regex, or nothing | A full BPE tokenizer in Swift |
-| Code | Reviewed | Heavily vibecoded |
-| Where the "um"s go | Discarded | Onto the marble |
-| Marble saturation | n/a | 400 "um"s per square inch |
-| Room lighting | Any | Fluorescent or none |
-| Posture after release | Seated | Standing over the sink for 55–145 ms with your mouth open |
-| When T3 Code updates | Keeps working | T3 Code keeps the larynx. You keep the slab |
+Release to paste is 55–145 ms on my Mac, which I'd brag about if Dan Luu hadn't clocked an Apple IIe at 30 from keypress to screen.
+
+Most of the code is vibecoded. Karpathy's original post allowed that for throwaway weekend projects, and this one wants Accessibility permission, so read it first.
+
+| | scream-choke | Voyager 1 | Game Boy | IBM Model M | Doom |
+| --- | --- | --- | --- | --- | --- |
+| **First out** | 2026 | 1977 | 1989 | 1985 | 1993 |
+| **A number about size** | 2.6 MB app | About 70 KB of memory | 8 KB of work RAM | You could stop a burglar with it | 4 MB shareware WAD |
+| **Right Option** | Hold it and talk | Not fitted | A and B only | Yes, says Alt | Strafe |
+| **Also needs** | T3 Code | The Deep Space Network | 4 AA batteries | A computer | A computer, loosely defined |
+| **Phones home** | No networking code | That's the whole job | No | No | No |
+| **What it cost** | Free | $865 million, but you got two | About $90 | Ask eBay | The first episode was free |
+| **After release** | A T3 Code update can break it | Patched by radio from over 20 light-hours away | The cartridge is ROM, so ship it right | Unicomp still makes them | Open sourced, then put on everything |
+| **Vibecoded** | Heavily | No | No | No | No |
 
 ## Install
 
-You need macOS 14 or later, the Xcode Command Line Tools (`xcode-select --install`), and T3 Code with a speech model downloaded under **Settings → Speech**. I've only tested on Apple Silicon.
+You need:
+
+- macOS 14 or later. I've only tested on Apple Silicon.
+- Swift 6, from Xcode or the Command Line Tools (`xcode-select --install`).
+- T3 Code, with a speech model downloaded under **Settings → Speech**.
 
 ```bash
+git clone https://github.com/Al-ex-W/scream-choke.git
+cd scream-choke
 ./scripts/install.sh
 ```
 
-That builds the app, signs it, puts it in `/Applications` and opens it. There is no prebuilt download.
+That builds the app, signs it, puts it in `/Applications` and opens it. There's no prebuilt download, so you are compiling it, like it's Gentoo, except this finishes while you still remember why you started.
 
-macOS will ask for **Microphone** and **Accessibility**, which is how it sees the key and does the paste. Some Macs want **Input Monitoring** too. If the key does nothing after that, relaunch the app.
+Then click the waveform icon and allow **Microphone** and **Accessibility**. Accessibility is how it sees the key and does the paste. Some Macs want **Input Monitoring** too. Windows Vista got an entire Apple ad made about it for asking permission this often.
+
+## Use
 
 | Do this | To |
 | --- | --- |
@@ -40,54 +49,75 @@ macOS will ask for **Microphone** and **Accessibility**, which is how it sees th
 | Double-tap Right Option | Record hands-free; tap again to finish |
 | Esc | Cancel |
 
-You can switch the key to Fn, Right Command, Right Control or Option-Space in the menu. The key prefers Option-Space because it wants a desk.
+You can switch the key to Fn, Right Command, Right Control or Option-Space in the menu. Option-Space works differently: press it to start and press it again to finish. A recording stops at five minutes and pastes what it has.
 
-## Handling protocol (Bulletin 19-B, Rev. 4)
-
-**1. The 55–145 ms window.** Do not look at your cursor between release and paste. Watching the cursor lets the borrowed throat realize it is in the wrong building. On November 4, two staff engineers watched millisecond 90 and spent forty-five minutes pronouncing the letter "R" like a radiator.
-
-**2. Disposal of "um"s.** Stripped "um"s condense behind the icon as dry baby-blue chalk. Limit yourself to eleven per shift. Collection is Fridays at 4:00 PM in 1-gallon Ziploc bags. Do not use the sink. On October 9, an intern washed three sprints' worth down the third-floor sink. By 2:15 PM the copper P-trap had grown a small uvula, and it now clears its throat whenever someone opens the milk fridge.
-
-**3. T3 Code updates.** If the icon drops to 4 °C, your most recent noun is stuck in `dyld`. Do not try to retrieve the noun with `lsof`. Lay a damp paper towel over Right Option and wait in Stairwell B.
-
-**4. Extension 4108.** If your own voice pages you, hang up.
+About that Esc. vi moves with HJKL because the ADM-3A terminal had arrows printed on those keys, and it had Escape where Tab is now, so decades of people have been remapping Caps Lock to recover a desk they never sat at. Apple once replaced Escape with a strip of glass and then put it back. Here it cancels.
 
 ## How it works
 
-The marble has no ears, so when it starts it finds your copy of T3 Code, checks that every speech library in there is signed by T3 Code's developer, `dlopen`s them, and uses the model you already downloaded.
+1. It finds your copy of T3 Code and checks that the speech libraries are signed by T3 Code's developer. Ken Thompson's Turing lecture is about how you can't fully trust code you didn't write, including the compiler, and the reasonable response to that lecture is to lie down. The smaller response is to verify the signature.
+2. It `dlopen`s them. Apple added the hardened runtime in Mojave to stop apps loading strangers' code, then made the opt-out a plist key, `disable-library-validation`, which this needs.
+3. It runs the model you already downloaded, with your T3 Code speech settings.
+4. A small neural net takes out the filler words, which means there's a whole BPE tokenizer in here, in Swift. Byte pair encoding was published in 1994 in *The C Users Journal* as a compression trick, and then language models picked it up, which is how we got tokens like SolidGoldMagikarp, a Reddit username that made chatbots behave like they'd seen a ghost. This one only has to notice you said "uh".
+5. It pastes, then puts your old clipboard back. Larry Tesler, who gave us cut, copy and paste, hated modes so much he had NO MODES on his license plate. There is one mode here and it's a checkbox for turning step 5's second half off.
 
-When a transcript comes back, a small neural net lays the sentence flat and separates out the "um"s. That part is ported from T3 Code's clean-up, which builds on [Hex](https://github.com/anomalyco/hex). If you don't use T3 Code, use Hex. It's a complete dictation app and it owns its own throat.
-
-The "um"s are pressed edge-on into the waveform. The blue line in the icon is not live audio. It's thirty-one thousand dried "um"s that have stopped smelling like wet plaster. Your actual sentence is slag. Please don't file issues praising the speed of the slag.
-
-**Why keep the "um"s?** They're the only part of a sentence made of cartilage.
-
-**Why is it called that?** One scream to shake the seam loose and one choke to pack it shut.
+The clean-up is ported from T3 Code's, which builds on [Hex](https://github.com/anomalyco/hex).
 
 ## What it reads and stores
-
-Everything in this section is true.
 
 - **From T3 Code:** `settings.json` and `client-settings.json` in `~/.t3/userdata`, plus the `speech` folder there. It reads them and never writes to them.
 - **From Handy:** if you have [Handy](https://github.com/cjpais/Handy), it can use the models you downloaded there too.
 - **Your last 15 dictations** are kept so you can copy them again. They're stored unencrypted in the app's preferences. You can clear them from the menu.
-- **Your clipboard:** pasting borrows the clipboard for under a second, then puts back what was there, up to 4 MB per item and 8 MB in total. A copied password is put back too, still marked as private, but your password manager may then not clear it on schedule. You can turn restoring off.
-- **Network:** the app contains no networking code.
+- **Your clipboard:** pasting borrows the clipboard for under a second, then puts back what was there, up to 64 MB. Anything bigger is lost, and so are files an app has only promised to deliver. A copied password is put back too, still marked as private, but your password manager may then not clear it on schedule. You can turn restoring off, and then the clipboard keeps the dictation instead.
+- **Network:** the app contains no networking code. You can point Little Snitch at it and have a very quiet afternoon.
 
-The libraries come from another app, so before loading them scream-choke checks that they're signed by T3 Code's developer. A T3 Code you built yourself won't pass.
+## Questions
+
+**Is this a Whisper wrapper?**
+It's a wrapper around T3 Code's copy of transcribe.cpp, which can run Whisper. We have reached the thin wrapper around someone else's wrapper stage of the industry and I'm trying to be at peace with it.
+
+**Does it work without T3 Code?**
+No. Use [Hex](https://github.com/anomalyco/hex), which is a complete dictation app.
+
+**Should `disable-library-validation` worry me?**
+Think about it for more than zero seconds, yes. It means macOS no longer checks who signed the libraries this app loads, so the app checks instead. That's [`LibrarySignature.swift`](Sources/ScreamChokeCore/Discovery/LibrarySignature.swift), and it's short.
+
+**Does my audio go anywhere?**
+No. It's transcribed on your Mac and never written to disk. The text of your last 15 dictations is, so that matters if you've been dictating things you wouldn't put in `.zsh_history`, which, check your `.zsh_history`.
+
+**Is there a download, or a Homebrew cask?**
+No.
+
+**Linux, Windows, Intel?**
+Linux and Windows, no. Intel Macs are untested.
+
+**Can I use Caps Lock?**
+Not directly. If yours is already something else because you read one dotfiles repo in 2019, Karabiner can make it Right Option.
 
 ## When it breaks
 
-- **It stopped working after T3 Code updated:** quit and reopen scream-choke. If that doesn't help, the libraries have probably changed and this needs an update. The marble will hold your remaining "um"s as a deposit.
-- **T3 Code not found:** it looks in `/Applications` and `~/Applications`. For anywhere else, set `SCREAM_CHOKE_T3CODE_APP` to the app's path.
-- **The key stopped working after a rebuild:** without a signing certificate, macOS treats each build as a new app. Remove scream-choke under **Privacy & Security → Accessibility** and add it again. `SCREAM_CHOKE_SIGN_IDENTITY` picks a specific certificate.
+- **The key does nothing:** hold it for at least a quarter of a second. Then check Accessibility and Input Monitoring in **System Settings → Privacy & Security** and relaunch the app. If it still does nothing, `./scripts/install.sh --reset-permissions` starts the permissions over.
+- **It transcribes but doesn't paste:** Accessibility is off. The text is on your clipboard, so Cmd+V works.
+- **It pastes your old clipboard:** the app you're in read the clipboard late. Turn off **Restore Clipboard After Pasting**.
+- **No speech model:** download one in T3 Code, then click **Check Again**.
+- **T3 Code not found:** it looks in `/Applications` and `~/Applications`. For anywhere else, run this and then the installer. It lasts until you log out.
+  ```bash
+  export SCREAM_CHOKE_T3CODE_APP="/path/to/T3 Code.app"
+  launchctl setenv SCREAM_CHOKE_T3CODE_APP "$SCREAM_CHOKE_T3CODE_APP"
+  ```
+- **A library "isn't signed by T3 Code's developer":** you probably built T3 Code yourself. Only official builds load.
+- **It stopped working after T3 Code updated:** quit and reopen it, then try `git pull` and `./scripts/install.sh`. "We do not break userspace" is Linus talking about the kernel. Nobody promised it about the inside of T3 Code.
+- **The key stopped working after a rebuild:** without a signing certificate, macOS plays Ship of Theseus and treats each build as a new app. Remove scream-choke under **Privacy & Security → Accessibility** and add it again. `SCREAM_CHOKE_SIGN_IDENTITY` picks a specific certificate.
+- **The first dictation in a while is slow:** the model was unloaded to free memory and is loading again. T3 Code's speech settings decide how long it stays.
 
 ## Development
 
 ```bash
-swift test               # needs T3 Code and a downloaded model
+swift test               # see below
 ./scripts/build-app.sh   # builds dist/scream-choke.app
 ```
+
+The tests run the real engine, so they need full Xcode, T3 Code, and the Parakeet Unified, silence filter and clean-up models downloaded in it.
 
 ## Credits and licence
 

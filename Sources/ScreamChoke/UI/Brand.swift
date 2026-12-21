@@ -11,12 +11,8 @@ enum Brand {
     /// Supporting text on the marble, brighter than the system's secondary so it holds up on a vein.
     static let subdued = Color.white.opacity(0.74)
 
-    /// For small text: baby blue on dark, a deeper blue on light.
-    static let accent = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.64, green: 0.85, blue: 0.98, alpha: 1)
-            : NSColor(srgbRed: 0.10, green: 0.37, blue: 0.60, alpha: 1)
-    })
+    /// Baby blue, a touch brighter for small text.
+    static let accent = Color(red: 0.64, green: 0.85, blue: 0.98)
 }
 
 /// The panel's background: an opaque piece of the icon's black marble, cut to whatever size the

@@ -412,4 +412,34 @@ final class PipelineIntegrationTests: XCTestCase {
         XCTAssertEqual(updated?.config.removeFillerWords, false)
         XCTAssertEqual(updated?.config.customWords.first?.term, "scream-choke")
     }
+
+    /// T3 Code only creates speech/models with the first download.
+    func testConfigFileWatcherFindsFirstModel() throws {
+        let userData = FileManager.default.temporaryDirectory
+            .appendingPathComponent("scream-choke-first-model-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: userData, withIntermediateDirectories: true)
+        setenv("SCREAM_CHOKE_T3_USERDATA", userData.path, 1)
+        defer {
+            unsetenv("SCREAM_CHOKE_T3_USERDATA")
+            try? FileManager.default.removeItem(at: userData)
+        }
+
+        let filename = "parakeet-ultra-Q8_0.gguf"
+        let pipeline = SpeechPipeline()
+        try pipeline.refreshFromT3Code()
+        let exp = expectation(description: "Watcher finds a model in a folder that didn't exist at launch")
+        exp.assertForOverFulfill = false
+        pipeline.startWatchingT3Config { updated in
+            if updated.installedModels.contains(where: { $0.path.path.contains(userData.lastPathComponent) }) { exp.fulfill() }
+        }
+        defer { pipeline.stopWatchingT3Config() }
+
+        let models = userData.appendingPathComponent("speech/models", isDirectory: true)
+        try FileManager.default.createDirectory(at: models, withIntermediateDirectories: true)
+        // Long enough for the watcher to have reacted to the empty folder first.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.6) {
+            try? Data(count: 1024).write(to: models.appendingPathComponent(filename))
+        }
+        wait(for: [exp], timeout: 3.0)
+    }
 }

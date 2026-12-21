@@ -86,15 +86,15 @@ public struct T3Installation: Equatable, Sendable {
 }
 
 public enum T3DiscoveryError: LocalizedError {
-    case t3CodeAppNotFound([String])
+    case t3CodeAppNotFound
     case transcribeDylibNotFound(URL)
 
     public var errorDescription: String? {
         switch self {
-        case .t3CodeAppNotFound(let searched):
-            return "Could not find T3 Code in \(searched.joined(separator: ", ")). Install T3 Code first or set SCREAM_CHOKE_T3CODE_APP."
+        case .t3CodeAppNotFound:
+            return "No T3 Code in /Applications or ~/Applications. The speech engine lives in there, so this is a Game Boy with no cartridge. Install T3 Code, then click Try Again. Installed elsewhere? See the README."
         case .transcribeDylibNotFound(let appURL):
-            return "Found \(appURL.lastPathComponent), but could not locate libtranscribe.dylib inside it."
+            return "\(appURL.lastPathComponent) has no libtranscribe.dylib where scream-choke looks. An update probably moved it, the jailbreak tweak experience. Update scream-choke (git pull, ./scripts/install.sh) or reinstall T3 Code."
         }
     }
 }
@@ -254,7 +254,7 @@ public enum T3CodeLocator {
                 return url
             }
         }
-        throw T3DiscoveryError.t3CodeAppNotFound(candidates.map(\.path))
+        throw T3DiscoveryError.t3CodeAppNotFound
     }
 
     private static func findTranscribeDylib(in appURL: URL, fm: FileManager) throws -> URL {

@@ -36,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 enum AppStatus: Equatable {
     case initializing
     case ready
-    case needsT3Code(String)
+    case needsT3Code(title: String, detail: String)
     case needsModel
     case recording(locked: Bool)
     case transcribing
@@ -50,31 +50,6 @@ struct RecentDictation: Identifiable, Codable, Equatable {
     let latencyMs: Double
     let backend: String
     let usedCleanup: Bool
-
-    var stackSummary: String {
-        let ms = max(1, Int(round(latencyMs)))
-        let lower = backend.lowercased()
-        let backendName = lower.contains("metal") ? "Metal" : (lower.contains("cpu") ? "CPU" : backend.capitalized)
-        if backendName.isEmpty || backendName.lowercased() == "unknown" {
-            return usedCleanup ? "\(ms) ms · Hex" : "\(ms) ms"
-        }
-        return usedCleanup ? "\(ms) ms · \(backendName) + Hex" : "\(ms) ms · \(backendName)"
-    }
-
-    var relativeTimeLabel: String {
-        let elapsed = max(0, Date().timeIntervalSince(timestamp))
-        if elapsed < 45 { return "Just now" }
-        if elapsed < 3600 { return "\(Int(elapsed / 60))m ago" }
-        if elapsed < 86_400 { return "\(Int(elapsed / 3600))h ago" }
-        return Self.dayFormatter.string(from: timestamp)
-    }
-
-    private static let dayFormatter: DateFormatter = {
-        let df = DateFormatter()
-        df.dateStyle = .short
-        df.timeStyle = .short
-        return df
-    }()
 }
 
 // MARK: - Background SpeechPipeline Worker
@@ -401,6 +376,13 @@ final class AppController: ObservableObject {
             worker.feedAudioChunk(chunk)
         }
 
+        // Five minutes is the cap. Transcribe what we have instead of quietly dropping the rest.
+        audioRecorder.onLimitReached = { [weak self] in
+            Task { @MainActor in
+                self?.stopRecordingAndTranscribe()
+            }
+        }
+
         hotkeyManager.onStartRecording = { [weak self] locked in
             Task { @MainActor in
                 self?.startRecording(locked: locked)
@@ -440,6 +422,8 @@ final class AppController: ObservableObject {
     private func observePermissions() {
         Publishers.CombineLatest(permissions.$accessibilityGranted, permissions.$inputMonitoringGranted)
             .dropFirst()
+            // @Published fires before the value changes, and the retry reads the new one.
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] _, _ in
                 self?.retryHotkeyTapIfPossible()
             }
@@ -495,7 +479,7 @@ final class AppController: ObservableObject {
                 case .success(let snapshot):
                     self.applySnapshot(snapshot)
                 case .failure(let error):
-                    self.applySyncError(error, isBootstrap: true)
+                    self.applySyncError(error)
                 }
             }
         }
@@ -509,7 +493,7 @@ final class AppController: ObservableObject {
                 case .success(let snapshot):
                     self.applySnapshot(snapshot)
                 case .failure(let error):
-                    self.applySyncError(error, isBootstrap: false)
+                    self.applySyncError(error)
                 }
             }
         }
@@ -533,17 +517,23 @@ final class AppController: ObservableObject {
         }
     }
 
-    private func applySyncError(_ error: Error, isBootstrap: Bool) {
+    private func applySyncError(_ error: Error) {
         if let discoveryErr = error as? T3DiscoveryError {
             self.installation = nil
             self.isModelWarm = false
             self.isCleanupTaggerReady = false
-            self.status = .needsT3Code(discoveryErr.localizedDescription)
+            let title: String
+            switch discoveryErr {
+            case .t3CodeAppNotFound: title = "T3 Code not found"
+            case .transcribeDylibNotFound: title = "T3 Code has changed"
+            }
+            self.status = .needsT3Code(title: title, detail: discoveryErr.localizedDescription)
             self.lastNonTransientStatus = self.status
         } else {
             self.status = .error(error.localizedDescription)
-            if isBootstrap {
-                self.lastNonTransientStatus = .ready
+            // Nothing is loaded yet, so there is no working state to go back to.
+            if installation == nil {
+                self.lastNonTransientStatus = self.status
             }
         }
     }
@@ -576,11 +566,12 @@ final class AppController: ObservableObject {
         }
 
         if case .transcribing = status {
+            hotkeyManager.externalDidStop()
             return
         }
 
         if case .initializing = status {
-            hud.showError("scream-choke is warming up...")
+            hud.showError("Still loading the model. Try again in a second.")
             hotkeyManager.externalDidStop()
             return
         }
@@ -588,7 +579,7 @@ final class AppController: ObservableObject {
         permissions.refresh()
         guard permissions.microphoneGranted else {
             permissions.requestMicrophone()
-            let msg = "Microphone access required to dictate."
+            let msg = "Allow microphone access: click the menu bar icon."
             hud.showError(msg)
             status = .error(msg)
             hotkeyManager.externalDidStop()
@@ -597,8 +588,8 @@ final class AppController: ObservableObject {
 
         guard installation?.isReady == true else {
             let msg = installation == nil
-                ? "Install T3 Code to enable local dictation."
-                : "Download a speech model in T3 Code first."
+                ? "Can’t load T3 Code. Click the menu bar icon for details."
+                : "No speech model. Download one in T3 Code → Settings → Speech."
             hud.showError(msg)
             hotkeyManager.externalDidStop()
             return
@@ -634,7 +625,7 @@ final class AppController: ObservableObject {
                 worker.setRecordingToken(0)
             }
             hotkeyManager.externalDidStop()
-            let msg = "Microphone error: \(error.localizedDescription)"
+            let msg = error.localizedDescription
             status = .error(msg)
             hud.showError(msg)
         }
@@ -773,7 +764,7 @@ final class AppController: ObservableObject {
     private func refreshLaunchAtLoginStatus() {
         guard canConfigureLaunchAtLogin else {
             launchAtLogin = false
-            launchAtLoginNote = "Available when installed as scream-choke.app"
+            launchAtLoginNote = "Run ./scripts/install.sh to enable Open at Login"
             return
         }
         let service = SMAppService.mainApp
@@ -788,7 +779,7 @@ final class AppController: ObservableObject {
     func setLaunchAtLogin(_ enabled: Bool) {
         guard canConfigureLaunchAtLogin else {
             launchAtLogin = false
-            launchAtLoginNote = "Available when installed as scream-choke.app"
+            launchAtLoginNote = "Run ./scripts/install.sh to enable Open at Login"
             return
         }
         let service = SMAppService.mainApp
@@ -801,13 +792,18 @@ final class AppController: ObservableObject {
             refreshLaunchAtLoginStatus()
         } catch {
             refreshLaunchAtLoginStatus()
-            launchAtLoginNote = "Login item update failed: \(error.localizedDescription)"
+            launchAtLoginNote = "Couldn’t change Open at Login: \(error.localizedDescription)"
         }
     }
 
     // MARK: - Helpers
 
     func dismissError() {
+        guard installation != nil else {
+            status = .initializing
+            syncFromT3Code()
+            return
+        }
         status = lastNonTransientStatus
     }
 

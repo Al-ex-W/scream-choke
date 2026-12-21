@@ -31,7 +31,7 @@ enum LibrarySignature {
 
     private static func failure(_ url: URL) -> NSError {
         NSError(domain: "scream-choke.LibrarySignature", code: 1, userInfo: [
-            NSLocalizedDescriptionKey: "\(url.lastPathComponent) isn't signed by T3 Code's developer, so it wasn't loaded."
+            NSLocalizedDescriptionKey: "\(url.lastPathComponent) isn’t signed by T3 Code’s developer, so it wasn’t loaded. Reflections on Trusting Trust and all that. Install an official T3 Code build, then reopen scream-choke."
         ])
     }
 }
