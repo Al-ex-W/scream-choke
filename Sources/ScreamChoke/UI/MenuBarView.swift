@@ -5,10 +5,12 @@ import ScreamChokeCore
 /// The menu bar popover. Three parts, in the order people need them:
 /// what to press, what you said recently, and a menu for everything set once.
 ///
-/// System fonts and controls throughout, with a faint wash of the icon's colors.
+/// System fonts and controls, set on a slab of the icon's marble.
 struct MenuBarView: View {
     @ObservedObject var controller: AppController
     @ObservedObject var permissions: PermissionsManager
+
+    @State private var contentHeight: CGFloat = 0
 
     private var needsPermissions: Bool {
         !permissions.allGranted || !controller.hotkeyTapActive
@@ -33,7 +35,7 @@ struct MenuBarView: View {
             } else if controller.status == .ready && !needsPermissions {
                 separator
                 Text("Your dictations will appear here.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Brand.subdued)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 28)
             }
@@ -45,7 +47,14 @@ struct MenuBarView: View {
                 .padding(.vertical, 8)
         }
         .frame(width: Metrics.width)
-        .background { BrandWash().ignoresSafeArea() }
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+        // If the window is ever taller than the content, the extra is stone, not empty glass.
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background { FitWindowHeight(height: contentHeight) }
+        .background { MarbleSlab().ignoresSafeArea() }
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
         .onAppear {
             permissions.refresh()
             controller.retryHotkeyTapIfPossible()
@@ -53,7 +62,7 @@ struct MenuBarView: View {
     }
 
     private var separator: some View {
-        Divider().padding(.horizontal, Metrics.margin)
+        Groove()
     }
 
     // MARK: - Header
@@ -154,7 +163,7 @@ struct MenuBarView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Already allowed? Relaunch scream-choke. If it isn’t in the list, drag it in from Finder.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Brand.subdued)
                     .fixedSize(horizontal: false, vertical: true)
 
                 HStack(spacing: 8) {
@@ -192,7 +201,7 @@ struct MenuBarView: View {
             if let installation = controller.installation {
                 Text(installation.activeModel?.name ?? "No speech model")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Brand.subdued)
                     .lineLimit(1)
                     .help(engineSummary(installation))
             }
@@ -299,7 +308,7 @@ private struct HeaderRow<Controls: View>: View {
                     .font(.headline)
                 Text(detail)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Brand.subdued)
             }
             .fixedSize(horizontal: false, vertical: true)
 
@@ -321,7 +330,7 @@ private struct HeaderMessage<Controls: View>: View {
                 Text(title)
                     .font(.headline)
                 Text(detail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Brand.subdued)
                     .textSelection(.enabled)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -344,7 +353,7 @@ private struct PermissionRow: View {
                 Text(title)
                 Text(detail)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Brand.subdued)
             }
             .fixedSize(horizontal: false, vertical: true)
 
@@ -409,7 +418,7 @@ private struct RecentRow: View {
                 Text(trailingLabel)
                     .font(.subheadline)
                     .monospacedDigit()
-                    .foregroundStyle(isHovered || showsCopied ? AnyShapeStyle(Brand.accent) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(isHovered || showsCopied ? AnyShapeStyle(Brand.accent) : AnyShapeStyle(Brand.subdued))
                     .lineLimit(1)
                     .frame(width: Metrics.timeWidth, alignment: .trailing)
             }

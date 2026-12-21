@@ -1,6 +1,6 @@
 # scream-choke
 
-A 2.4 MB slab of black marble for your Mac menu bar. It collects the word "um".
+A 2.6 MB slab of black marble for your Mac menu bar. It collects the word "um".
 
 Hold Right Option and talk. The marble keeps the "um"s. The rest of the sentence is runoff, and it gets pasted into whatever app has focus.
 
@@ -10,7 +10,7 @@ Hold Right Option and talk. The marble keeps the "um"s. The rest of the sentence
 
 | | Standard dictation app | scream-choke |
 | --- | --- | --- |
-| Size | Bundled runtime | 2.4 MB, native Swift |
+| Size | Bundled runtime | 2.6 MB, native Swift |
 | Speech model | Included | None. `dlopen`s the libraries in your copy of T3 Code |
 | Entitlements | Normal | `disable-library-validation` |
 | Release to paste | Under a second | 55–145 ms on my Mac |

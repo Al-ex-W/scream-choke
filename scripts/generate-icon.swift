@@ -13,6 +13,8 @@ import UniformTypeIdentifiers
 /// produces the same slab.
 struct Marble {
     var seed: UInt32 = 2
+    /// Strength of the mineral flecks, which get in the way behind small text.
+    var flecks = 1.0
 
     private func hash(_ x: Int32, _ y: Int32, _ salt: UInt32) -> Double {
         var h = UInt32(bitPattern: x) &* 374_761_393 &+ UInt32(bitPattern: y) &* 668_265_263
@@ -73,14 +75,15 @@ struct Marble {
         let chip = max(0, min(1, (chipField - chipDensity) / 0.10))
             * (0.35 + 0.40 * hash(Int32(u * 24), Int32(v * 24), 83))
 
-        return min(1, 0.055 + 0.045 * cloud + 0.72 * main + 0.30 * hair + chip)
+        return min(1, 0.055 + 0.045 * cloud + 0.72 * main + 0.30 * hair + flecks * chip)
     }
 
-    func image(pixelSize: Int) -> CGImage? {
+    /// `gain` below 1 darkens the stone so white text stays readable on it.
+    func image(pixelSize: Int, gain: Double = 1) -> CGImage? {
         var pixels = [UInt8](repeating: 255, count: pixelSize * pixelSize * 4)
         for y in 0..<pixelSize {
             for x in 0..<pixelSize {
-                let value = brightness(
+                let value = gain * brightness(
                     (Double(x) + 0.5) / Double(pixelSize),
                     (Double(y) + 0.5) / Double(pixelSize)
                 )
@@ -198,16 +201,16 @@ func renderIcon(pixelSize: Int, marble: CGImage) -> CGImage? {
     return ctx.makeImage()
 }
 
-func writePNG(_ image: CGImage, to url: URL) throws {
-    guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+func writeImage(_ image: CGImage, to url: URL, type: UTType = .png) throws {
+    guard let dest = CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, 1, nil) else {
         throw NSError(domain: "GenerateIcon", code: 1, userInfo: [
-            NSLocalizedDescriptionKey: "Failed to create PNG destination at \(url.path)"
+            NSLocalizedDescriptionKey: "Failed to create image destination at \(url.path)"
         ])
     }
-    CGImageDestinationAddImage(dest, image, nil)
+    CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
     guard CGImageDestinationFinalize(dest) else {
         throw NSError(domain: "GenerateIcon", code: 2, userInfo: [
-            NSLocalizedDescriptionKey: "Failed to finalize PNG at \(url.path)"
+            NSLocalizedDescriptionKey: "Failed to finalize image at \(url.path)"
         ])
     }
 }
@@ -249,7 +252,7 @@ func main() throws {
                 NSLocalizedDescriptionKey: "Failed to render \(entry.name) (\(entry.pixels)px)"
             ])
         }
-        try writePNG(image, to: iconsetDir.appendingPathComponent(entry.name))
+        try writeImage(image, to: iconsetDir.appendingPathComponent(entry.name))
     }
 
     let process = Process()
@@ -267,7 +270,16 @@ func main() throws {
         ])
     }
 
-    print("Generated \(outputURL.path)")
+    // The panel's slab, from the same stone.
+    let slabURL = outputURL.deletingLastPathComponent().appendingPathComponent("marble.jpg")
+    guard let slab = Marble(flecks: 0.35).image(pixelSize: 1200, gain: 0.7) else {
+        throw NSError(domain: "GenerateIcon", code: 5, userInfo: [
+            NSLocalizedDescriptionKey: "Failed to render the panel's marble"
+        ])
+    }
+    try writeImage(slab, to: slabURL, type: .jpeg)
+
+    print("Generated \(outputURL.path) and \(slabURL.lastPathComponent)")
 }
 
 do {
