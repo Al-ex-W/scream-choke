@@ -1,0 +1,5 @@
+module CBridge {
+    header "transcribe_abi.h"
+    header "onnxruntime_c_api.h"
+    export *
+}
