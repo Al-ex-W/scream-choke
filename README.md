@@ -41,9 +41,17 @@ When *Pet Sounds* came out, Paul McCartney had what I can only describe as a man
 
 You need:
 
-- macOS 14 or later. I've only tested on Apple Silicon.
-- Swift 6, from Xcode or the Command Line Tools (`xcode-select --install`).
+- A Mac with Apple Silicon, on macOS 14 or later.
 - T3 Code, with a speech model downloaded under **Settings → Speech**.
+
+**[Download scream-choke.dmg](https://github.com/Al-ex-W/scream-choke/releases/latest/download/scream-choke.dmg)**, open it and drag the app to Applications.
+
+macOS will block it the first time, because it isn't signed with a paid Apple certificate or checked by Apple. To allow it:
+
+1. Open scream-choke once and close the warning.
+2. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+
+If you'd rather not click past a security warning for a stranger's app that wants Accessibility, good, build it yourself. That needs Swift 6, from Xcode or the Command Line Tools (`xcode-select --install`):
 
 ```bash
 git clone https://github.com/Al-ex-W/scream-choke.git
@@ -51,9 +59,9 @@ cd scream-choke
 ./scripts/install.sh
 ```
 
-That builds the app, signs it, puts it in `/Applications` and opens it. There's no prebuilt download, so you are compiling it, like it's Gentoo, except this finishes while you still remember why you started.
+That builds the app, signs it, puts it in `/Applications` and opens it. It's like Gentoo, except this finishes while you still remember why you started.
 
-Then click the waveform icon and allow **Microphone** and **Accessibility**. Accessibility is how it sees the key and does the paste. Some Macs want **Input Monitoring** too. Windows Vista got an entire Apple ad made about it for asking permission this often.
+Either way, click the waveform icon and allow **Microphone** and **Accessibility**. Accessibility is how it sees the key and does the paste. Some Macs want **Input Monitoring** too. Windows Vista got an entire Apple ad made about it for asking permission this often.
 
 ## Use
 
@@ -99,8 +107,8 @@ Think about it for more than zero seconds, yes. It means macOS no longer checks 
 **Does my audio go anywhere?**
 No. It's transcribed on your Mac and never written to disk. The text of your last 15 dictations is, so that matters if you've been dictating things you wouldn't put in `.zsh_history`, which, check your `.zsh_history`.
 
-**Is there a download, or a Homebrew cask?**
-No.
+**Is there a Homebrew cask?**
+No, but there's [a DMG](https://github.com/Al-ex-W/scream-choke/releases/latest).
 
 **Linux, Windows, Intel?**
 Linux and Windows, no. Intel Macs are untested.
@@ -110,7 +118,7 @@ Not directly. If yours is already something else because you read one dotfiles r
 
 ## When it breaks
 
-- **The key does nothing:** hold it for at least a quarter of a second. Then check Accessibility and Input Monitoring in **System Settings → Privacy & Security** and relaunch the app. If it still does nothing, `./scripts/install.sh --reset-permissions` starts the permissions over.
+- **The key does nothing:** hold it for at least a quarter of a second. Then check Accessibility and Input Monitoring in **System Settings → Privacy & Security** and relaunch the app. If it still does nothing, quit it, run `tccutil reset All dev.scream-choke.app` to start the permissions over, and open it again.
 - **It transcribes but doesn't paste:** Accessibility is off. The text is on your clipboard, so Cmd+V works.
 - **It pastes your old clipboard:** the app you're in read the clipboard late. Turn off **Restore Clipboard After Pasting**.
 - **No speech model:** download one in T3 Code, then click **Check Again**.
@@ -120,8 +128,8 @@ Not directly. If yours is already something else because you read one dotfiles r
   launchctl setenv SCREAM_CHOKE_T3CODE_APP "$SCREAM_CHOKE_T3CODE_APP"
   ```
 - **A library "isn't signed by T3 Code's developer":** you probably built T3 Code yourself. Only official builds load.
-- **It stopped working after T3 Code updated:** quit and reopen it, then try `git pull` and `./scripts/install.sh`. "We do not break userspace" is Linus talking about the kernel. Nobody promised it about the inside of T3 Code.
-- **The key stopped working after a rebuild:** without a signing certificate, macOS plays Ship of Theseus and treats each build as a new app. Remove scream-choke under **Privacy & Security → Accessibility** and add it again. `SCREAM_CHOKE_SIGN_IDENTITY` picks a specific certificate.
+- **It stopped working after T3 Code updated:** quit and reopen it, then get the newest version: download it again, or `git pull` and `./scripts/install.sh`. "We do not break userspace" is Linus talking about the kernel. Nobody promised it about the inside of T3 Code.
+- **The key stopped working after an update or a rebuild:** without a signing certificate, macOS plays Ship of Theseus and treats each build as a new app. Remove scream-choke under **Privacy & Security → Accessibility** and add it again. If you build it yourself, `SCREAM_CHOKE_SIGN_IDENTITY` picks a specific certificate.
 - **The first dictation in a while is slow:** the model was unloaded to free memory and is loading again. T3 Code's speech settings decide how long it stays.
 
 ## Development
@@ -129,6 +137,7 @@ Not directly. If yours is already something else because you read one dotfiles r
 ```bash
 swift test               # see below
 ./scripts/build-app.sh   # builds dist/scream-choke.app
+./scripts/build-dmg.sh   # builds dist/scream-choke.dmg, needs uv
 ```
 
 The tests run the real engine, so they need full Xcode, T3 Code, and the Parakeet Unified, silence filter and clean-up models downloaded in it.

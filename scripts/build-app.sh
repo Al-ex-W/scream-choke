@@ -47,6 +47,8 @@ mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
 cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 chmod +x "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
+# Debug symbols list the build folder, including the username of whoever built it.
+strip -S "$APP_BUNDLE/Contents/MacOS/$APP_NAME" 2>/dev/null
 
 printf 'APPL????' > "$APP_BUNDLE/Contents/PkgInfo"
 
@@ -83,6 +85,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <true/>
     <key>NSSupportsAutomaticGraphicsSwitching</key>
     <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>© 2026 Al-ex-W. MIT License.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>scream-choke records while you dictate and transcribes it on this Mac, using the speech model downloaded in T3 Code.</string>
 </dict>
