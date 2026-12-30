@@ -8,8 +8,8 @@ APP_NAME="scream-choke"
 APP_BUNDLE="$DIST_DIR/$APP_NAME.app"
 ENTITLEMENTS="$SCRIPT_DIR/scream-choke.entitlements"
 ICON_GENERATOR="$SCRIPT_DIR/generate-icon.swift"
-VERSION="${SCREAM_CHOKE_VERSION:-0.1.0}"
-BUILD_NUMBER="${SCREAM_CHOKE_BUILD_NUMBER:-1}"
+VERSION="${SCREAM_CHOKE_VERSION:-0.2.0}"
+BUILD_NUMBER="${SCREAM_CHOKE_BUILD_NUMBER:-2}"
 
 # Prefer a real local signing identity (Developer ID or Apple Development) so macOS TCC
 # creates a stable Designated Requirement and preserves Microphone / Accessibility permissions across rebuilds.

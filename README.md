@@ -8,7 +8,7 @@ It's 2.8 MB of Swift in your menu bar with no speech engine of its own. It `dlop
 
 > **Unofficial.** Not affiliated with, endorsed by or maintained by T3 Tools, Inc. If something breaks here, please don't bother them about it.
 
-Release to paste is 55–145 ms on my Mac, which I'd brag about if Dan Luu hadn't clocked an Apple IIe at 30 from keypress to screen.
+Release to paste is usually around 100 ms on my Mac, and close to 300 on a bad day, which I'd brag about if Dan Luu hadn't clocked an Apple IIe at 30 from keypress to screen.
 
 Most of the code is vibecoded. Karpathy's original post allowed that for throwaway weekend projects, and this one wants Accessibility permission, so read it first.
 
