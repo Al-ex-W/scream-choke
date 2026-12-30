@@ -1,9 +1,11 @@
 import AppKit
+import Combine
 import SwiftUI
 import ScreamChokeCore
 
 /// Shows the answer to a spoken question. It floats above the recording indicator, so dictating
-/// still works while an answer is up, and stays until it's dismissed.
+/// still works while an answer is up. A finished answer leaves after the time it takes to read;
+/// anything that needs the user stays.
 @MainActor
 final class AskPanelController {
     var onVisibilityChanged: ((Bool) -> Void)?
@@ -11,6 +13,8 @@ final class AskPanelController {
 
     private var panel: NonActivatingHUDPanel?
     private var session: AskSession?
+    private var phaseObserver: AnyCancellable?
+    private var hideTask: Task<Void, Never>?
 
     func show(_ session: AskSession) {
         self.session = session
@@ -25,11 +29,43 @@ final class AskPanelController {
         panel.contentView = host
         host.layoutSubtreeIfNeeded()
         layout(height: host.fittingSize.height)
+        panel.alphaValue = 1
         panel.orderFrontRegardless()
         onVisibilityChanged?(true)
+        // @Published fires before the value changes, so work from the phase it hands over.
+        phaseObserver = session.$phase.removeDuplicates().sink { [weak self, weak session] phase in
+            guard let self, let session else { return }
+            self.hideTask?.cancel()
+            if phase == .done { self.hideOnceRead(session.answer) }
+        }
+    }
+
+    private func hideOnceRead(_ answer: String) {
+        hideTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(ReadingTime.seconds(for: answer)))
+            // Pointing at the panel means it's still being read, scrolled or copied from.
+            while let self, !Task.isCancelled, self.isPointedAt {
+                try? await Task.sleep(for: .seconds(1))
+            }
+            guard let self, !Task.isCancelled, let panel = self.panel else { return }
+            await NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.25
+                panel.animator().alphaValue = 0
+            }
+            guard !Task.isCancelled else { return }
+            self.dismiss()
+        }
+    }
+
+    private var isPointedAt: Bool {
+        guard let panel else { return false }
+        let room = AskPanelView.shadowRoom
+        return panel.frame.insetBy(dx: room, dy: room).contains(NSEvent.mouseLocation)
     }
 
     func dismiss() {
+        hideTask?.cancel()
+        phaseObserver = nil
         guard let panel, panel.isVisible else { return }
         panel.orderOut(nil)
         panel.contentView = nil

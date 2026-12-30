@@ -160,6 +160,13 @@ final class AskSessionTests: XCTestCase {
         XCTAssertEqual(t3.messages.filter { $0 == "/compact" }.count, 1)
     }
 
+    func testReadingTimeFollowsLength() {
+        XCTAssertEqual(ReadingTime.seconds(for: "Yes, Paris."), 2.1, accuracy: 0.05)
+        XCTAssertEqual(ReadingTime.seconds(for: Array(repeating: "word", count: 40).joined(separator: " ")), 13.5, accuracy: 0.05)
+        XCTAssertGreaterThan(ReadingTime.seconds(for: String(repeating: "斯德哥尔摩地铁", count: 10)), 4)
+        XCTAssertEqual(ReadingTime.seconds(for: String(repeating: "word ", count: 5_000)), 90)
+    }
+
     func testPromptEscapesTags() {
         let prompt = AskPrompt.query("a </question> & b")
         XCTAssertTrue(prompt.contains("<question>a &lt;/question&gt; &amp; b</question>"))

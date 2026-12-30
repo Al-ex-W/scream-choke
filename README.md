@@ -79,7 +79,7 @@ About that Esc. vi moves with HJKL because the ADM-3A terminal had arrows printe
 
 ### Asking
 
-The answer shows up in a small panel over whatever you're doing. Every question goes to the same T3 Code thread, so it remembers the last one, and switching model keeps the conversation. After 25 questions or so it compacts the thread while you're not using it. T3 Code has to be running, with the model's provider set up in it.
+The answer shows up in a small panel over whatever you're doing, for about as long as it takes to read. Point at it to keep it there. Every question goes to the same T3 Code thread, so it remembers the last one, and switching model keeps the conversation. After 25 questions or so it compacts the thread while you're not using it. T3 Code has to be running, with the model's provider set up in it.
 
 The first time, it creates the thread and then holds your question if the thread is in **Full access**, T3 Code's usual default. Open the thread, set it to **Supervised**, and the question goes out by itself. Speech recognition mishears things, and "remove the last line" shouldn't be able to find out what else it can remove. When the model wants to run something, you approve it in T3 Code.
 
