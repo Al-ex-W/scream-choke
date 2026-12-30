@@ -37,7 +37,7 @@ let package = Package(
         ),
         .testTarget(
             name: "ScreamChokeTests",
-            dependencies: ["ScreamChokeCore"],
+            dependencies: ["ScreamChokeCore", "ScreamChoke"],
             path: "Tests/ScreamChokeTests",
             swiftSettings: [
                 .swiftLanguageMode(.v5)

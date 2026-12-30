@@ -271,12 +271,22 @@ final class AppController: ObservableObject {
         }
     }
 
+    @Published var askModel: AskModel {
+        didSet { UserDefaults.standard.set(askModel.id, forKey: DefaultsKey.askModel) }
+    }
+    @Published private(set) var askModels = AskModel.all
+
     let permissions = PermissionsManager()
 
     private let worker = PipelineWorker()
     private let audioRecorder = AudioRecorder()
     private let hotkeyManager = HotkeyManager()
     private let hud = FloatingHUDController()
+    private let askPanel = AskPanelController()
+    private var askSession: AskSession?
+    private var askAppURL: URL?
+    /// The recording under way is a question, not something to paste.
+    private var isAsking = false
 
     private var cancellables = Set<AnyCancellable>()
     private var activeSessionToken: UInt64 = 0
@@ -292,6 +302,7 @@ final class AppController: ObservableObject {
         static let soundCues = "scream-choke.soundCues"
         static let showFloatingHUD = "scream-choke.showFloatingHUD"
         static let liveStreamingPreview = "scream-choke.liveStreamingPreview"
+        static let askModel = "scream-choke.ask.model"
         static let recentDictations = "scream-choke.recentDictations"
     }
 
@@ -309,6 +320,8 @@ final class AppController: ObservableObject {
         self.showFloatingHUD = defaults.object(forKey: DefaultsKey.showFloatingHUD) as? Bool ?? true
         self.liveStreamingPreview = defaults.object(forKey: DefaultsKey.liveStreamingPreview) as? Bool ?? true
         self.recentDictations = Self.loadRecentDictations()
+        let savedModel = defaults.string(forKey: DefaultsKey.askModel)
+        self.askModel = AskModel.all.first { $0.id == savedModel } ?? .default
 
         hud.setEnabled(showFloatingHUD)
         hotkeyManager.preset = selectedPreset
@@ -398,6 +411,16 @@ final class AppController: ObservableObject {
                 self?.cancelRecording()
             }
         }
+        hotkeyManager.onAskHeld = { [weak self] in
+            Task { @MainActor in
+                self?.beginAsking()
+            }
+        }
+        hotkeyManager.onCycleAskModel = { [weak self] step in
+            Task { @MainActor in
+                self?.cycleAskModel(step)
+            }
+        }
         hotkeyManager.onTapStatusChanged = { [weak self] active in
             Task { @MainActor in
                 self?.hotkeyTapActive = active
@@ -414,6 +437,16 @@ final class AppController: ObservableObject {
         }
         hud.onCancel = { [weak self] in
             self?.cancelRecording()
+        }
+
+        hud.onCycleModel = { [weak self] step in
+            self?.cycleAskModel(step)
+        }
+        askPanel.onVisibilityChanged = { [weak self] visible in
+            self?.hotkeyManager.onDismissAnswer = visible ? { self?.askPanel.dismiss() } : nil
+        }
+        askPanel.onOpenThread = { [weak self] link in
+            self?.openInT3Code(link)
         }
 
         _ = hotkeyManager.start()
@@ -595,6 +628,7 @@ final class AppController: ObservableObject {
             return
         }
 
+        isAsking = false
         activeSessionToken &+= 1
         let token = activeSessionToken
         let wantsStreaming = liveStreamingPreview && (installation?.config.streaming ?? true)
@@ -662,7 +696,11 @@ final class AppController: ObservableObject {
                         self.isCleanupTaggerReady = snapshot.isCleanupReady
                         self.activeBackend = snapshot.backend
                     }
-                    self.handleDictationOutput(output)
+                    if self.isAsking {
+                        self.sendQuestion(output)
+                    } else {
+                        self.handleDictationOutput(output)
+                    }
                 case .failure(let error):
                     let msg = error.localizedDescription
                     self.status = .error(msg)
@@ -682,6 +720,52 @@ final class AppController: ObservableObject {
         playCue(cancelSound)
         status = lastNonTransientStatus
         hud.hideAnimated()
+    }
+
+    // MARK: - Asking T3 Code
+
+    private func beginAsking() {
+        guard case .recording = status, let installation else { return }
+        isAsking = true
+        askPanel.dismiss()
+        askModels = AskModel.available(
+            in: installation.userDataDir.deletingLastPathComponent().appendingPathComponent("caches", isDirectory: true)
+        )
+        if !askModels.contains(askModel) { askModel = askModels[0] }
+        hud.showAsking(modelName: askModel.name)
+    }
+
+    private func cycleAskModel(_ step: Int) {
+        guard isAsking, case .recording = status else { return }
+        askModel = AskModel.neighbour(of: askModel, step: step, in: askModels)
+        hud.showAsking(modelName: askModel.name)
+    }
+
+    private func sendQuestion(_ output: DictationOutput) {
+        isAsking = false
+        status = .ready
+        lastNonTransientStatus = .ready
+        hud.hideAnimated()
+
+        let text = output.cleanedText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, let installation else { return }
+        if askSession == nil || askAppURL != installation.appBundleURL {
+            askAppURL = installation.appBundleURL
+            askSession = AskSession(client: T3CommandLineClient(
+                appURL: installation.appBundleURL,
+                userDataDir: installation.userDataDir,
+                projectDir: URL.applicationSupportDirectory.appending(path: "scream-choke/Ask", directoryHint: .isDirectory)
+            ))
+        }
+        guard let askSession else { return }
+        askSession.ask(text, model: askModel)
+        askPanel.show(askSession)
+    }
+
+    private func openInT3Code(_ link: URL?) {
+        guard let link, let appURL = installation?.appBundleURL else { return openT3Code() }
+        // Handing the link to the app itself skips the browser page that would ask where to open it.
+        NSWorkspace.shared.open([link], withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration())
     }
 
     private func handleDictationOutput(_ output: DictationOutput) {

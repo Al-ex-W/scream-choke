@@ -27,6 +27,7 @@ enum HotkeyTapMode: Equatable {
 /// Global macOS hotkey manager using `CGEventTap`:
 /// - **Hold** to talk, **release** to transcribe & paste
 /// - **Double-tap** quickly to lock hands-free recording; tap again to finish
+/// - **Double-tap and hold** to ask T3 Code; release to send, left and right arrows switch model
 /// - **Escape** while recording cancels immediately without pasting
 ///
 /// Automatically uses `.defaultTap` when Accessibility is granted (allowing `Esc` and `⌥Space` interception),
@@ -56,6 +57,11 @@ final class HotkeyManager {
     var onStartRecording: ((_ locked: Bool) -> Void)?
     var onStopRecording: (() -> Void)?
     var onCancelRecording: (() -> Void)?
+    /// The second tap of a double-tap is still held: the recording under way is a question.
+    var onAskHeld: (() -> Void)?
+    var onCycleAskModel: ((_ step: Int) -> Void)?
+    /// Set while an answer is on screen, so Escape closes it.
+    var onDismissAnswer: (() -> Void)?
     var onTapStatusChanged: ((_ active: Bool) -> Void)?
     var onTapModeChanged: ((_ mode: HotkeyTapMode) -> Void)?
 
@@ -67,11 +73,13 @@ final class HotkeyManager {
     private var wakeRestartWorkItem: DispatchWorkItem?
     private var pendingHoldStartWorkItem: DispatchWorkItem?
     private var pendingHoldToken: UInt64 = 0
+    private var pendingAskWorkItem: DispatchWorkItem?
     private var isStarted = false
 
     private var isKeyDown = false
     private var isRecording = false
     private var isLocked = false
+    private var isAsking = false
     private var keyDownTimestamp: CFAbsoluteTime = 0
     private var lastTapTimestamp: CFAbsoluteTime = 0
     private var otherKeyPressedDuringHold = false
@@ -80,6 +88,8 @@ final class HotkeyManager {
     private let minHoldDuration: CFAbsoluteTime = 0.22
     /// Short arming grace period prevents mic/HUD flicker during double-taps or quick Option+Tab/Arrow combos.
     private let holdArmDelay: TimeInterval = 0.085
+    /// How long the second tap is held before it means "ask" and not "go hands-free".
+    private let askHoldDelay: TimeInterval = 0.3
 
     deinit {
         stop()
@@ -108,6 +118,7 @@ final class HotkeyManager {
 
     func externalDidStop() {
         cancelPendingHoldStart()
+        endAsk()
         isRecording = false
         isLocked = false
     }
@@ -126,7 +137,7 @@ final class HotkeyManager {
         let callback: CGEventTapCallBack = { proxy, type, event, userInfo in
             guard let userInfo else { return Unmanaged.passUnretained(event) }
             let mgr = Unmanaged<HotkeyManager>.fromOpaque(userInfo).takeUnretainedValue()
-            return mgr.handleEvent(proxy: proxy, type: type, event: event)
+            return mgr.handleEvent(type: type, event: event)
         }
 
         // Prefer .defaultTap (requires Accessibility; lets us swallow Esc and Option+Space cleanly).
@@ -239,6 +250,7 @@ final class HotkeyManager {
 
     private func resetState() {
         cancelPendingHoldStart()
+        endAsk()
         isKeyDown = false
         isRecording = false
         isLocked = false
@@ -252,8 +264,7 @@ final class HotkeyManager {
         pendingHoldStartWorkItem = nil
     }
 
-    private func handleEvent(
-        proxy: CGEventTapProxy,
+    func handleEvent(
         type: CGEventType,
         event: CGEvent
     ) -> Unmanaged<CGEvent>? {
@@ -272,7 +283,8 @@ final class HotkeyManager {
 
         // Mouse click while holding a modifier (e.g. Option-click) is a normal gesture, not dictation.
         if type == .leftMouseDown || type == .rightMouseDown {
-            if isKeyDown {
+            // While asking, a click can be on the panel's own model buttons.
+            if isKeyDown && !isAsking {
                 markInterruptedCombo()
             }
             return Unmanaged.passUnretained(event)
@@ -285,11 +297,17 @@ final class HotkeyManager {
         if type == .keyDown && keyCode == kVK_Escape && (isRecording || pendingHoldStartWorkItem != nil) {
             let wasRecording = isRecording
             cancelPendingHoldStart()
+            endAsk()
             isRecording = false
             isLocked = false
             if wasRecording {
                 DispatchQueue.main.async { self.onCancelRecording?() }
             }
+            return nil
+        }
+
+        if type == .keyDown && keyCode == kVK_Escape, let onDismissAnswer {
+            DispatchQueue.main.async { onDismissAnswer() }
             return nil
         }
 
@@ -336,6 +354,13 @@ final class HotkeyManager {
     ) -> Unmanaged<CGEvent>? {
         // Any regular key pressed while holding our modifier (e.g. Option+Tab, Option+Arrow, Fn+F)
         // means this is a keyboard shortcut, not push-to-talk dictation.
+        if isAsking && (keyCode == kVK_LeftArrow || keyCode == kVK_RightArrow) && (type == .keyDown || type == .keyUp) {
+            if type == .keyDown {
+                let step = keyCode == kVK_RightArrow ? 1 : -1
+                DispatchQueue.main.async { self.onCycleAskModel?(step) }
+            }
+            return nil
+        }
         if type == .keyDown && isKeyDown {
             markInterruptedCombo()
             return Unmanaged.passUnretained(event)
@@ -381,6 +406,7 @@ final class HotkeyManager {
                 isRecording = true
                 isLocked = true
                 DispatchQueue.main.async { self.onStartRecording?(true) }
+                schedulePendingAsk()
             } else if !isRecording {
                 // Arm hold-to-talk after a brief 85ms grace window so fast chords (Option+Tab)
                 // and double-tap tap #1 never flicker the mic or HUD.
@@ -391,6 +417,16 @@ final class HotkeyManager {
             let heldFor = now - keyDownTimestamp
             let wasPendingStart = (pendingHoldStartWorkItem != nil)
             cancelPendingHoldStart()
+
+            let wasAsking = isAsking
+            endAsk()
+            if wasAsking && isRecording {
+                isRecording = false
+                isLocked = false
+                otherKeyPressedDuringHold = false
+                DispatchQueue.main.async { self.onStopRecording?() }
+                return Unmanaged.passUnretained(event)
+            }
 
             if otherKeyPressedDuringHold {
                 otherKeyPressedDuringHold = false
@@ -440,7 +476,35 @@ final class HotkeyManager {
         DispatchQueue.main.asyncAfter(deadline: .now() + holdArmDelay, execute: item)
     }
 
+    /// The second tap already started a hands-free recording, so nothing said is lost while this
+    /// waits to see whether the key stays down.
+    private func schedulePendingAsk() {
+        endAsk()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self, self.isKeyDown, self.isRecording, !self.otherKeyPressedDuringHold else { return }
+            self.pendingAskWorkItem = nil
+            self.isAsking = true
+            self.onAskHeld?()
+        }
+        pendingAskWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + askHoldDelay, execute: item)
+    }
+
+    private func endAsk() {
+        pendingAskWorkItem?.cancel()
+        pendingAskWorkItem = nil
+        isAsking = false
+    }
+
     private func markInterruptedCombo() {
+        if isAsking {
+            // Some other shortcut was meant. Don't send half a question.
+            endAsk()
+            isRecording = false
+            isLocked = false
+            DispatchQueue.main.async { self.onCancelRecording?() }
+        }
+        endAsk()
         otherKeyPressedDuringHold = true
         lastTapTimestamp = 0
         cancelPendingHoldStart()

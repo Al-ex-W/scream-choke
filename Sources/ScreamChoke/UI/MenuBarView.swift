@@ -235,6 +235,10 @@ struct MenuBarView: View {
                 }
             }
             .pickerStyle(.menu)
+            Picker("Ask With", selection: $controller.askModel) {
+                ForEach(controller.askModels) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.menu)
 
             Divider()
 
@@ -478,6 +482,6 @@ private extension HotkeyPreset {
     }
 
     var secondaryInstruction: String {
-        isModifierOnly ? "Double-tap to go hands-free" : "Press it again to finish"
+        isModifierOnly ? "Double-tap to go hands-free, or keep holding to ask" : "Press it again to finish"
     }
 }

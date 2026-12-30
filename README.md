@@ -2,7 +2,7 @@
 
 Hold Right Option, talk, let go. What you said gets pasted into whatever app you're in.
 
-It's 2.6 MB of Swift in your menu bar with no speech engine of its own. It `dlopen`s the one inside T3 Code. If you don't have T3 Code, this is a Game Boy with no cartridge.
+It's 2.8 MB of Swift in your menu bar with no speech engine of its own. It `dlopen`s the one inside T3 Code. If you don't have T3 Code, this is a Game Boy with no cartridge.
 
 ![Demo of dictating into X, Slack, a terminal, Reminders and Mail. Someone on X asks if 100 milliseconds really matters, and the dictated reply is: The first marathon runner had a very serious latency problem.](docs/demo.gif)
 
@@ -18,7 +18,7 @@ Most of the code is vibecoded. Karpathy's original post allowed that for throwaw
 | **Black slab** | The icon and the panel | A 27 km ring | Black, not a slab | Yes | No |
 | **Is it listening** | While you hold the key | To about a billion collisions a second, and it bins nearly all of them | It said it was lost | Hard to say | In one ear |
 | **Useless without** | T3 Code | Electricity, which a weasel got into in 2016 | Knowing where Sweden is | Apes | An ending |
-| **Phones home** | No networking code | The web was invented there | Yes, and Moscow was not pleased | Once, to Jupiter, very loudly | No |
+| **Phones home** | When you ask it something | The web was invented there | Yes, and Moscow was not pleased | Once, to Jupiter, very loudly | No |
 | **What it cost** | Free | Billions of Swiss francs | Ten days on a rock | Nothing up front | One sandbox, installed under a piano |
 | **After release** | A T3 Code update can break it | The world didn't end, which people had sued about | Towed back out to sea. It was a Whiskey-class, on the rocks | Everyone had to go to Jupiter | Finished 37 years late, and it was good |
 | **Vibecoded** | Heavily | No, but the Higgs was announced in Comic Sans | The navigation, allegedly | Can't rule it out | In the "Good Vibrations" sense |
@@ -69,11 +69,19 @@ Either way, click the waveform icon and allow **Microphone** and **Accessibility
 | --- | --- |
 | Hold Right Option, talk, let go | Paste what you said |
 | Double-tap Right Option | Record hands-free; tap again to finish |
-| Esc | Cancel |
+| Double-tap and keep holding | Ask T3 Code something; let go to send |
+| ← or → while asking | Switch model |
+| Esc | Cancel, or close the answer |
 
-You can switch the key to Fn, Right Command, Right Control or Option-Space in the menu. Option-Space works differently: press it to start and press it again to finish. A recording stops at five minutes and pastes what it has.
+You can switch the key to Fn, Right Command, Right Control or Option-Space in the menu. Option-Space works differently: press it to start and press it again to finish, and it can't ask questions. A recording stops at five minutes and pastes what it has.
 
 About that Esc. vi moves with HJKL because the ADM-3A terminal had arrows printed on those keys, and it had Escape where Tab is now, so decades of people have been remapping Caps Lock to recover a desk they never sat at. Apple once replaced Escape with a strip of glass and then put it back. Here it cancels.
+
+### Asking
+
+The answer shows up in a small panel over whatever you're doing. Every question goes to the same T3 Code thread, so it remembers the last one, and switching model keeps the conversation. After 25 questions or so it compacts the thread while you're not using it. T3 Code has to be running, with the model's provider set up in it.
+
+The first time, it creates the thread and then holds your question if the thread is in **Full access**, T3 Code's usual default. Open the thread, set it to **Supervised**, and the question goes out by itself. Speech recognition mishears things, and "remove the last line" shouldn't be able to find out what else it can remove. When the model wants to run something, you approve it in T3 Code.
 
 ## How it works
 
@@ -87,11 +95,11 @@ The clean-up is ported from T3 Code's, which builds on [Hex](https://github.com/
 
 ## What it reads and stores
 
-- **From T3 Code:** `settings.json` and `client-settings.json` in `~/.t3/userdata`, plus the `speech` folder there. It reads them and never writes to them.
+- **From T3 Code:** `settings.json` and `client-settings.json` in `~/.t3/userdata`, plus the `speech` folder there, and the model lists in `~/.t3/caches`. It reads them and never writes to them.
 - **From Handy:** if you have [Handy](https://github.com/cjpais/Handy), it can use the models you downloaded there too.
 - **Your last 15 dictations** are kept so you can copy them again. They're stored unencrypted in the app's preferences. You can clear them from the menu.
 - **Your clipboard:** pasting borrows the clipboard for under a second, then puts back what was there, up to 64 MB. Anything bigger is lost, and so are files an app has only promised to deliver. A copied password is put back too, still marked as private, but your password manager may then not clear it on schedule. You can turn restoring off, and then the clipboard keeps the dictation instead.
-- **Network:** the app contains no networking code. You can point Little Snitch at it and have a very quiet afternoon.
+- **Questions you ask:** the text goes to T3 Code, which sends it to whoever makes the model you picked. The conversation is kept in T3 Code as a normal thread, in a project called scream-choke that runs in an empty folder in `~/Library/Application Support/scream-choke`. Plain dictation isn't sent anywhere.
 
 ## Questions
 
@@ -118,6 +126,7 @@ Not directly. If yours is already something else because you read one dotfiles r
 
 ## When it breaks
 
+- **Asking says T3 Code isn't running:** open it. Dictation works without it running, asking doesn't.
 - **The key does nothing:** hold it for at least a quarter of a second. Then check Accessibility and Input Monitoring in **System Settings → Privacy & Security** and relaunch the app. If it still does nothing, quit it, run `tccutil reset All dev.scream-choke.app` to start the permissions over, and open it again.
 - **It transcribes but doesn't paste:** Accessibility is off. The text is on your clipboard, so Cmd+V works.
 - **It pastes your old clipboard:** the app you're in read the clipboard late. Turn off **Restore Clipboard After Pasting**.

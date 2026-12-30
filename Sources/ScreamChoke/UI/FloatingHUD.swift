@@ -17,6 +17,8 @@ final class FloatingHUDModel: ObservableObject {
     /// Recent microphone levels (0...1), oldest first.
     @Published var levels = [CGFloat](repeating: 0, count: barCount)
     @Published var partialTranscript: String = ""
+    /// Set while the recording is a question for T3 Code.
+    @Published var askModelName: String?
 
     func resetLevels() {
         levels = [CGFloat](repeating: 0, count: Self.barCount)
@@ -29,7 +31,7 @@ final class FloatingHUDModel: ObservableObject {
     }
 }
 
-private final class NonActivatingHUDPanel: NSPanel {
+final class NonActivatingHUDPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 }
@@ -42,6 +44,7 @@ final class FloatingHUDController {
 
     var onTapToFinish: (() -> Void)?
     var onCancel: (() -> Void)?
+    var onCycleModel: ((Int) -> Void)?
 
     private var panel: NonActivatingHUDPanel?
     private var hostingView: NSHostingView<FloatingHUDView>?
@@ -60,6 +63,7 @@ final class FloatingHUDController {
         guard isEnabled else { return }
         cancelPendingHide()
         model.partialTranscript = ""
+        model.askModelName = nil
         model.resetLevels()
         model.phase = .listening(locked: locked)
         present(interactive: locked)
@@ -71,6 +75,16 @@ final class FloatingHUDController {
             model.phase = .listening(locked: locked)
             panel?.ignoresMouseEvents = !locked
             relayoutPanel(animated: true)
+        }
+    }
+
+    /// Turns the recording on screen into a question, or shows a newly picked model.
+    func showAsking(modelName: String) {
+        guard isEnabled, case .listening = model.phase else { return }
+        model.askModelName = modelName
+        relayoutPanel(animated: false)
+        DispatchQueue.main.async { [weak self] in
+            self?.relayoutPanel(animated: false)
         }
     }
 
@@ -169,7 +183,8 @@ final class FloatingHUDController {
         let rootView = FloatingHUDView(
             model: model,
             onTapToFinish: { [weak self] in self?.onTapToFinish?() },
-            onCancel: { [weak self] in self?.onCancel?() }
+            onCancel: { [weak self] in self?.onCancel?() },
+            onCycleModel: { [weak self] in self?.onCycleModel?($0) }
         )
         let host = NSHostingView(rootView: rootView)
         host.wantsLayer = true
@@ -294,6 +309,7 @@ struct FloatingHUDView: View {
     @ObservedObject var model: FloatingHUDModel
     let onTapToFinish: () -> Void
     let onCancel: () -> Void
+    let onCycleModel: (Int) -> Void
 
     var body: some View {
         content
@@ -314,7 +330,18 @@ struct FloatingHUDView: View {
         case .listening(let locked):
             VStack(spacing: 8) {
                 liveText
-                if locked {
+                if let modelName = model.askModelName {
+                    HStack(spacing: 8) {
+                        modelButton("chevron.left", step: -1, label: "Previous model")
+                        Text(modelName)
+                            .fontWeight(.medium)
+                            .foregroundStyle(Brand.accent)
+                        modelButton("chevron.right", step: 1, label: "Next model")
+                        LevelMeter(levels: model.levels)
+                            .padding(.leading, 4)
+                    }
+                    .frame(height: HUDMetrics.controlHeight)
+                } else if locked {
                     HStack(spacing: 12) {
                         cancelButton
                         LevelMeter(levels: model.levels)
@@ -376,6 +403,18 @@ struct FloatingHUDView: View {
         .frame(minHeight: HUDMetrics.controlHeight)
     }
 
+    private func modelButton(_ symbol: String, step: Int, label: String) -> some View {
+        Button { onCycleModel(step) } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.white.opacity(0.7))
+                .frame(width: 16, height: HUDMetrics.controlHeight)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
     private var cancelButton: some View {
         Button(action: onCancel) {
             Image(systemName: "xmark")
@@ -406,7 +445,7 @@ struct FloatingHUDView: View {
 }
 
 /// Solid dark surface that stays readable over any app. No blur.
-private struct HUDSurface: ViewModifier {
+struct HUDSurface: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         content
